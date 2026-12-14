@@ -69,6 +69,13 @@ object VeteranCommands {
         if (on) "SetLightON".toByteArray(Charsets.US_ASCII)
         else "SetLightOFF".toByteArray(Charsets.US_ASCII)
 
+    /** Quiet bank 2 headlight write for NOSFET builds whose binary ON selects High. */
+    internal fun setNosfetHighBeam(): ByteArray = buildVendorFrame(
+        magic = LDAP, totalLen = 12,
+        payloadHead = byteArrayOf(0x00, 0x02),
+        valueByte = 0x01,
+    )
+
     /**
      * High beam on/off, the LeaperKim binary headlight command (`LkAp` frame;
      * companion `LdAp` in [setHighBeamCompanion]). Captured from the LeaperKim

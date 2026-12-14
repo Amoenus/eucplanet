@@ -1,5 +1,6 @@
 package com.eried.eucplanet.ui.dashboard
 
+import com.eried.eucplanet.data.model.HeadlightReadback
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eried.eucplanet.ble.ConnectionState
@@ -433,6 +434,7 @@ class DashboardViewModel(
     val chargeStatus: StateFlow<com.eried.eucplanet.data.model.ChargeStatus> =
         wheelRepository.chargeStatus
     val lightBusy: StateFlow<Boolean> = wheelRepository.lightBusy
+    val supportsHeadlightModeSelection: StateFlow<Boolean> = wheelRepository.supportsHeadlightModeSelection
 
     val recording: StateFlow<Boolean> = tripRepository.recording
 
@@ -1083,6 +1085,10 @@ class DashboardViewModel(
     fun onLightToggle() {
         automationManager.notifyManualLightChange()
         wheelRepository.toggleLight()
+    }
+
+    fun onHeadlightModeSelected(mode: HeadlightReadback.Level) {
+        if (wheelRepository.setHeadlightMode(mode)) automationManager.notifyManualLightChange()
     }
 
     fun onLockToggle() {

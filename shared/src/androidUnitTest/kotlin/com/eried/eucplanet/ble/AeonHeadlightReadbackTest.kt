@@ -7,15 +7,17 @@ import org.junit.Test
 import java.util.zip.CRC32
 
 class AeonHeadlightReadbackTest {
-    private fun telemetry(adapter: VeteranAdapter, frame: ByteArray): WheelData =
+    private fun telemetry(adapter: WheelAdapter, frame: ByteArray): WheelData =
         adapter.onRawNotification(frame).filterIsInstance<DecodeResult.Telemetry>().single().data
 
     // Synthetic variations of a captured packet, with recomputed CRC. The captured cycle below
     // uses the original bytes and CRCs instead. See docs/protocols/aeon-headlight-readback.md.
-    private fun frame(level: Int = 0, page: Int = 1, version: Int = 44250): ByteArray {
-        val bytes = capturedAeonLightCycle().first().copyOf().apply {
+    private fun frame(level: Int = 0, page: Int = 1, version: Int = 503002, length: Int = 87): ByteArray {
+        val bytes = capturedAeonLightCycle().first().copyOf(length).apply {
+            this[3] = (length - 4).toByte()
             this[28] = (version shr 8).toByte()
             this[29] = version.toByte()
+            this[30] = (version shr 16).toByte()
             this[46] = page.toByte()
             this[49] = level.toByte()
         }
@@ -152,5 +154,67 @@ class AeonHeadlightReadbackTest {
         assertEquals(first.headlightReadback, waiting.headlightReadback)
         assertTrue(waiting.lightOn)
         assertFalse(telemetry(adapter, frame(0)).lightOn)
+    }
+
+    @Test fun `mode selection routes exact firmware builds through the composite adapter`() {
+        val highPacket = "4c6441700c00020156d8b497".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val builds = mapOf("NOSFET Aero" to 502007, "NOSFET Aeon" to 503005, "NOSFET Xeno" to 504005)
+        for ((name, build) in builds) {
+            val adapter = CompositeWheelAdapter(
+                InMotionV2Adapter(), InMotionV1Adapter(), KingsongAdapter(),
+                BegodeAdapter(), VeteranAdapter(), NinebotAdapter(),
+            )
+            adapter.notifyConnectingTo(name)
+            assertFalse(adapter.supportsHeadlightModeSelection)
+            assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+
+            telemetry(adapter, frame(1, version = build))
+            assertTrue(adapter.supportsHeadlightModeSelection)
+            assertArrayEquals(highPacket, adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+            assertArrayEquals("SetLightON".toByteArray(), adapter.setHeadlightMode(HeadlightReadback.Level.LOW))
+            assertArrayEquals("SetLightOFF".toByteArray(), adapter.setHeadlightMode(HeadlightReadback.Level.OFF))
+            assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.MEDIUM))
+        }
+    }
+
+    @Test fun `measured High does not enable writes on unverified builds`() {
+        for (build in listOf(501008, 502006, 502008, 503002, 503006, 504006, 44250)) {
+            val adapter = VeteranAdapter()
+            val data = telemetry(adapter, frame(3, version = build))
+            assertEquals(HeadlightReadback.Level.HIGH, data.headlightReadback?.level)
+            assertFalse(adapter.supportsHeadlightModeSelection)
+            assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+        }
+    }
+
+    @Test fun `corrupt frames and BMS-only frames cannot enable High`() {
+        val adapter = VeteranAdapter().apply { notifyConnectingTo("NOSFET Aeon") }
+        val corrupt = frame(version = 503005).apply { this[49] = 3 }
+        assertTrue(adapter.onRawNotification(corrupt).isEmpty())
+        adapter.onRawNotification(frame(version = 503005, length = 99))
+        assertFalse(adapter.supportsHeadlightModeSelection)
+        assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+
+        telemetry(adapter, frame(1, version = 503005))
+        assertTrue(adapter.supportsHeadlightModeSelection)
+        adapter.onDisconnect()
+        adapter.notifyConnectingTo("NOSFET Aeon")
+        assertFalse(adapter.supportsHeadlightModeSelection)
+        assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+    }
+
+    @Test fun `High eligibility changes with the reported build and readback follows the wheel`() {
+        val adapter = VeteranAdapter().apply { notifyConnectingTo("NF7445") }
+        val initial = telemetry(adapter, frame(1, version = 502007))
+        assertEquals(HeadlightReadback.Level.LOW, initial.headlightReadback?.level)
+        assertNotNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+        val waiting = telemetry(adapter, frame(page = 2, version = 502007))
+        assertEquals(initial.headlightReadback, waiting.headlightReadback)
+        val measured = telemetry(adapter, frame(3, version = 502007))
+        assertEquals(HeadlightReadback.Level.HIGH, measured.headlightReadback?.level)
+        val olderBuild = telemetry(adapter, frame(2, version = 502006))
+        assertEquals(HeadlightReadback.Level.MEDIUM, olderBuild.headlightReadback?.level)
+        assertFalse(adapter.supportsHeadlightModeSelection)
+        assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
     }
 }

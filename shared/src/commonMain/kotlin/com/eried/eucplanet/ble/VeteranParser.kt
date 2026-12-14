@@ -409,6 +409,11 @@ class VeteranParser {
         fun mVerOf(frame: ByteArray): Int =
             if (frame.size >= 30) ByteUtils.getUint16BE(frame, 28) / 1000 else -1
 
+        /** Full NOSFET build number in standard telemetry. The caller checks frame integrity. */
+        internal fun firmwareBuildOf(frame: ByteArray): Int? =
+            if (frame.size >= 31) (frame[30].toInt() and 0xFF) shl 16 or ByteUtils.getUint16BE(frame, 28)
+            else null
+
         /**
          * Oryx battery: the wheel's own BMS SoC, read verbatim from byte 50, but
          * only valid in the page-2 sub-frame. Returns null for other models, the

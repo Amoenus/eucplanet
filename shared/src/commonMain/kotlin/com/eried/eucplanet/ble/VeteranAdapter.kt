@@ -1,5 +1,6 @@
 package com.eried.eucplanet.ble
 
+import com.eried.eucplanet.data.model.HeadlightReadback
 import com.eried.eucplanet.diagnostics.DiagnosticCommand
 import com.eried.eucplanet.diagnostics.DiagnosticsLogger
 import com.eried.eucplanet.platform.format
@@ -37,10 +38,24 @@ class VeteranAdapter : WheelAdapter {
     override val brand: String get() = detectedModel?.brandOverride ?: familyDisplayName
     override val capabilities: WheelCapabilities get() = controlProfile.capabilities
 
+    private data class CommandIdentity(val model: VeteranModel? = null, val build: Int? = null)
+
     @Volatile private var detectedModel: VeteranModel? = null
-    @Volatile private var commandModel: VeteranModel? = null
+    @Volatile private var commandIdentity = CommandIdentity()
+    private val commandModel: VeteranModel? get() = commandIdentity.model
     private val controlProfile: VeteranControlProfile get() = VeteranControlProfile.forModel(commandModel)
     private var pendingLightProfile: VeteranControlProfile? = null
+    private val headlightModeProfile: NosfetControlProfile?
+        get() {
+            val identity = commandIdentity
+            if (!NosfetControlProfile.supportsHighBeam(identity.model, identity.build)) return null
+            return NosfetControlProfile.forModel(identity.model)
+        }
+
+    override val supportsHeadlightModeSelection: Boolean get() = headlightModeProfile != null
+
+    override fun setHeadlightMode(mode: HeadlightReadback.Level): ByteArray? =
+        headlightModeProfile?.setHeadlightMode(mode)
 
     override val nominalPackVoltage: Int? get() = detectedModel?.nominalVoltage
 
@@ -50,7 +65,7 @@ class VeteranAdapter : WheelAdapter {
 
     override fun notifyConnectingTo(deviceName: String?): DecodeResult.ModelName? {
         detectedModel = deviceName?.let { VeteranModel.fromReportedName(it) }
-        commandModel = detectedModel
+        commandIdentity = CommandIdentity(detectedModel)
         return null
     }
 
@@ -252,9 +267,15 @@ class VeteranAdapter : WheelAdapter {
             // count for the battery estimate read it.
             val mVer = VeteranParser.mVerOf(f.bytes)
             val telemetryModel = VeteranModel.fromMVer(mVer)
-            if (isStandardTelemetry && telemetryModel != null) {
-                commandModel = telemetryModel
-                detectedModel = telemetryModel
+            if (isStandardTelemetry) {
+                if (telemetryModel != null) detectedModel = telemetryModel
+                val identity = commandIdentity
+                val model = telemetryModel ?: identity.model
+                // Long frames passed CRC validation in VeteranParser.feed.
+                val build = if (f.isLong && telemetryModel != null) VeteranParser.firmwareBuildOf(f.bytes) else null
+                if (model != identity.model || build != identity.build) {
+                    commandIdentity = CommandIdentity(model, build)
+                }
             }
             val frameModel = telemetryModel ?: detectedModel
             val telem = if (isStandardTelemetry)
@@ -329,7 +350,7 @@ class VeteranAdapter : WheelAdapter {
         detectedModel = null
         pendingLightProfile = null
         pendingLockFrame = null
-        commandModel = null
+        commandIdentity = CommandIdentity()
         lastOryxBatterySoc = -1
         headlightState.reset()
         emittedModel = false

@@ -4,6 +4,7 @@ New features before they settle. Ride it only when you can cut the ride short.
 
 ## Worked on
 
+- Long-press the dashboard light tile for Off, Low, and High on Aero 502.0.07, Aeon 503.0.05, and Xeno 504.0.05.
 - NOSFET control profiles now keep model-specific settings together. Light, speed alarm, and lock behavior stays the same.
 - NOSFET Apex, Aero, Aeon and Xeno no longer show Lock/Unlock once the app identifies the wheel.
 - NOSFET Xeno uses the wheel's settings command when you save a speed alarm.
@@ -57,6 +58,7 @@ New features before they settle. Ride it only when you can cut the ride short.
 
 ## Please test
 
+- **Aero 502.0.07, Aeon 503.0.05, or Xeno 504.0.05:** with the wheel stopped and room light steady, select Low and then High. Check the visible beam and the dashboard label, then restore your original setting.
 - **NOSFET Apex, Aero, Aeon or Xeno:** connect, wait for the wheel name, and check that Lock/Unlock is hidden. Say which model connected.
 - **NOSFET Xeno:** while stopped, save a speed alarm and reconnect to check that the wheel reports the new value. Restore your original setting afterward.
 - **Tyre cap owners whose reading is slow or frozen:** turn on Service Mode, wait for the cap reading, roll the wheel a little, ride a few minutes connected, then send the diagnostics file.

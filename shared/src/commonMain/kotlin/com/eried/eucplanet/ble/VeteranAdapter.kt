@@ -48,8 +48,7 @@ class VeteranAdapter : WheelAdapter {
     private val headlightModeProfile: NosfetControlProfile?
         get() {
             val identity = commandIdentity
-            if (!NosfetControlProfile.supportsHighBeam(identity.model, identity.build)) return null
-            return NosfetControlProfile.forModel(identity.model)
+            return NosfetControlProfile.forModel(identity.model)?.takeIf { it.supportsHighBeam(identity.build) }
         }
 
     override val supportsHeadlightModeSelection: Boolean get() = headlightModeProfile != null

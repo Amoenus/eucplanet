@@ -4,7 +4,7 @@ New features before they settle. Ride it only when you can cut the ride short.
 
 ## Worked on
 
-- Long-press the dashboard light tile for Off, Low, and High on Aero 502.0.07, Aeon 503.0.05, and Xeno 504.0.05.
+- Long-press the dashboard light tile for Off, Low, and High once Aero 502.0.07, Aeon 503.0.05, or Xeno 504.0.05 reports its firmware build.
 - NOSFET control profiles now keep model-specific settings together. Light, speed alarm, and lock behavior stays the same.
 - NOSFET Apex, Aero, Aeon and Xeno no longer show Lock/Unlock once the app identifies the wheel.
 - NOSFET Xeno uses the wheel's settings command when you save a speed alarm.

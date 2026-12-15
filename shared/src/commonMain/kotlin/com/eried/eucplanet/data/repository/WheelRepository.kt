@@ -9,6 +9,7 @@ import com.eried.eucplanet.util.BatteryPercentEstimator
 import com.eried.eucplanet.data.model.BatteryPercentSettings
 import com.eried.eucplanet.data.model.AppSettings
 import com.eried.eucplanet.data.model.ChargeStatus
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.data.model.HeadlightReadback
 import com.eried.eucplanet.data.model.WheelData
 import com.eried.eucplanet.data.model.WheelSettings
@@ -708,8 +709,8 @@ class WheelRepository(
     private var lockKnownFallbackJob: Job? = null
     private val _lightBusy = MutableStateFlow(false)
     val lightBusy: StateFlow<Boolean> = _lightBusy.asStateFlow()
-    private val _supportsHeadlightModeSelection = MutableStateFlow(false)
-    val supportsHeadlightModeSelection: StateFlow<Boolean> = _supportsHeadlightModeSelection.asStateFlow()
+    private val _selectableHeadlightModes = MutableStateFlow<List<HeadlightMode>>(emptyList())
+    val selectableHeadlightModes: StateFlow<List<HeadlightMode>> = _selectableHeadlightModes.asStateFlow()
     // Legal-mode (safety-speed) toggle gets the same treatment as Lock: a brief
     // cooldown after a tap so a stale mid-apply settings frame can't bounce the
     // button, and a busy flag so spam taps don't queue conflicting writes. After
@@ -1072,7 +1073,7 @@ class WheelRepository(
                         // is routing through. `hasLock` gates the lock tile,
                         // `hasMaxSpeed` the speed-limit rows and Legal Mode.
                         _wheelHasLock.value = wheelAdapter.capabilities.hasLock
-                        _supportsHeadlightModeSelection.value = wheelAdapter.supportsHeadlightModeSelection
+                        _selectableHeadlightModes.value = wheelAdapter.selectableHeadlightModes
                         _wheelHasSpeedLimit.value = wheelAdapter.capabilities.hasMaxSpeed
                         _wheelHasBeeperVolume.value = wheelAdapter.capabilities.hasBeeperVolume
                         lockKnownFallbackJob?.cancel()
@@ -1113,7 +1114,7 @@ class WheelRepository(
                         // announced even if it matches what we last said.
                         lastAnnouncedLocked = null
                         _wheelHasLock.value = false
-                        _supportsHeadlightModeSelection.value = false
+                        _selectableHeadlightModes.value = emptyList()
                         _wheelHasSpeedLimit.value = false
                         _wheelHasBeeperVolume.value = false
                         _wheelSeriesCells.value = null
@@ -1798,7 +1799,7 @@ class WheelRepository(
         startCooldown(_lightBusy, LIGHT_COOLDOWN_MS) { }
     }
 
-    fun setHeadlightMode(mode: HeadlightReadback.Level): Boolean {
+    fun setHeadlightMode(mode: HeadlightMode): Boolean {
         if (!wheelConnected() || _lightBusy.value) return false
         val frame = wheelAdapter.setHeadlightMode(mode) ?: return false
         bleManager.writeCommand(frame)
@@ -2262,9 +2263,9 @@ class WheelRepository(
                 pendingAuthConfirmDeferred?.complete(result.success)
             }
             is DecodeResult.Telemetry -> {
-                if (wheelAdapter.familyId == "veteran" && wheelConnected()) {
-                    _wheelHasLock.value = wheelAdapter.capabilities.hasLock
-                    _supportsHeadlightModeSelection.value = wheelAdapter.supportsHeadlightModeSelection
+                if (wheelConnected()) {
+                    if (wheelAdapter.familyId == "veteran") _wheelHasLock.value = wheelAdapter.capabilities.hasLock
+                    _selectableHeadlightModes.value = wheelAdapter.selectableHeadlightModes
                 }
                 val previous = _wheelData.value
                 // Families whose realtime frames can't recover the headlight state

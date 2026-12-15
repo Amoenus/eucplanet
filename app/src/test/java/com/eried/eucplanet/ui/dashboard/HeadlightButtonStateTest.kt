@@ -1,6 +1,7 @@
 package com.eried.eucplanet.ui.dashboard
 
 import com.eried.eucplanet.resources.*
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.data.model.HeadlightReadback
 import com.eried.eucplanet.data.model.WheelData
 import org.junit.Assert.*
@@ -13,10 +14,10 @@ class HeadlightButtonStateTest {
     @Test fun `measured levels control the label and highlight independently of command intent`() {
         val labels = listOf(Res.string.headlight_state_off, Res.string.headlight_state_low,
             Res.string.headlight_state_medium, Res.string.headlight_state_high)
-        HeadlightReadback.Level.entries.forEachIndexed { index, level ->
+        HeadlightMode.entries.forEachIndexed { index, level ->
             for (on in listOf(false, true)) {
                 val data = WheelData(lightOn = on, headlightReadback = HeadlightReadback(level, received))
-                assertEquals(HeadlightButtonState(labels[index], level != HeadlightReadback.Level.OFF),
+                assertEquals(HeadlightButtonState(labels[index], level != HeadlightMode.OFF),
                     headlightButtonState(data, true, received, maxAgeMs))
             }
         }
@@ -24,7 +25,7 @@ class HeadlightButtonStateTest {
 
     @Test fun `unknown disconnected old and future measurements display unknown`() {
         val data = WheelData(lightOn = true,
-            headlightReadback = HeadlightReadback(HeadlightReadback.Level.HIGH, received))
+            headlightReadback = HeadlightReadback(HeadlightMode.HIGH, received))
         val unknown = HeadlightButtonState(Res.string.headlight_state_unknown, false)
         assertEquals(unknown, headlightButtonState(data, false, received, maxAgeMs))
         assertEquals(unknown, headlightButtonState(data, true, received + 8_000_000_001L, maxAgeMs))
@@ -35,7 +36,7 @@ class HeadlightButtonStateTest {
     }
 
     @Test fun `freshness follows the configured timeout without changing the sample`() {
-        val data = WheelData(headlightReadback = HeadlightReadback(HeadlightReadback.Level.LOW, received))
+        val data = WheelData(headlightReadback = HeadlightReadback(HeadlightMode.LOW, received))
         assertFalse(headlightButtonState(data, true, received + 2_000_000_000L, 1000).active)
         assertTrue(headlightButtonState(data, true, received + 2_000_000_000L, 3000).active)
     }

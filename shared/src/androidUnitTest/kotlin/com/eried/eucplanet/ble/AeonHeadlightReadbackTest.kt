@@ -1,6 +1,6 @@
 package com.eried.eucplanet.ble
 
-import com.eried.eucplanet.data.model.HeadlightReadback
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.data.model.WheelData
 import org.junit.Assert.*
 import org.junit.Test
@@ -28,13 +28,13 @@ class AeonHeadlightReadbackTest {
 
     @Test fun `captured panel cycle decodes through fragmented BLE notifications`() {
         val adapter = VeteranAdapter().apply { notifyConnectingTo("NF7445") }
-        val levels = listOf(HeadlightReadback.Level.OFF, HeadlightReadback.Level.LOW,
-            HeadlightReadback.Level.MEDIUM, HeadlightReadback.Level.HIGH, HeadlightReadback.Level.OFF)
+        val levels = listOf(HeadlightMode.OFF, HeadlightMode.LOW,
+            HeadlightMode.MEDIUM, HeadlightMode.HIGH, HeadlightMode.OFF)
         capturedAeonLightCycle().zip(levels).forEach { (frame, expected) ->
             val results = frame.toList().chunked(20).flatMap { adapter.onRawNotification(it.toByteArray()) }
             val data = results.filterIsInstance<DecodeResult.Telemetry>().single().data
             assertEquals(expected, data.headlightReadback!!.level)
-            assertEquals(expected != HeadlightReadback.Level.OFF, data.lightOn)
+            assertEquals(expected != HeadlightMode.OFF, data.lightOn)
         }
     }
 
@@ -57,7 +57,7 @@ class AeonHeadlightReadbackTest {
             assertNull(data.headlightReadback!!.level)
             assertTrue(data.lightOn)
         }
-        assertEquals(HeadlightReadback.Level.OFF, telemetry(adapter, frame(0)).headlightReadback!!.level)
+        assertEquals(HeadlightMode.OFF, telemetry(adapter, frame(0)).headlightReadback!!.level)
     }
 
     @Test fun `corrupt and incomplete packets cannot update the readback`() {
@@ -67,7 +67,7 @@ class AeonHeadlightReadbackTest {
         assertEquals(first, telemetry(adapter, frame(page = 2)).headlightReadback)
         val valid = frame(0)
         assertTrue(adapter.onRawNotification(valid.copyOf(50)).isEmpty())
-        assertEquals(HeadlightReadback.Level.OFF,
+        assertEquals(HeadlightMode.OFF,
             telemetry(adapter, valid.copyOfRange(50, valid.size)).headlightReadback!!.level)
     }
 
@@ -101,7 +101,7 @@ class AeonHeadlightReadbackTest {
         for (model in VeteranModel.entries.filter { it.brandOverride == "NOSFET" }) {
             val profile = VeteranControlProfile.forModel(model)
             state.acceptFrame(frame, profile.measuresHeadlight)
-            assertEquals(HeadlightReadback.Level.MEDIUM, state.snapshot.readback?.level)
+            assertEquals(HeadlightMode.MEDIUM, state.snapshot.readback?.level)
             assertTrue(state.snapshot.lightOn)
         }
         for (model in VeteranModel.entries.filter { it.brandOverride != "NOSFET" } + null) {
@@ -165,15 +165,15 @@ class AeonHeadlightReadbackTest {
                 BegodeAdapter(), VeteranAdapter(), NinebotAdapter(),
             )
             adapter.notifyConnectingTo(name)
-            assertFalse(adapter.supportsHeadlightModeSelection)
-            assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+            assertTrue(adapter.selectableHeadlightModes.isEmpty())
+            assertNull(adapter.setHeadlightMode(HeadlightMode.HIGH))
 
             telemetry(adapter, frame(1, version = build))
-            assertTrue(adapter.supportsHeadlightModeSelection)
-            assertArrayEquals(highPacket, adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
-            assertArrayEquals("SetLightON".toByteArray(), adapter.setHeadlightMode(HeadlightReadback.Level.LOW))
-            assertArrayEquals("SetLightOFF".toByteArray(), adapter.setHeadlightMode(HeadlightReadback.Level.OFF))
-            assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.MEDIUM))
+            assertEquals(listOf(HeadlightMode.OFF, HeadlightMode.LOW, HeadlightMode.HIGH), adapter.selectableHeadlightModes)
+            assertArrayEquals(highPacket, adapter.setHeadlightMode(HeadlightMode.HIGH))
+            assertArrayEquals("SetLightON".toByteArray(), adapter.setHeadlightMode(HeadlightMode.LOW))
+            assertArrayEquals("SetLightOFF".toByteArray(), adapter.setHeadlightMode(HeadlightMode.OFF))
+            assertNull(adapter.setHeadlightMode(HeadlightMode.MEDIUM))
         }
     }
 
@@ -181,9 +181,9 @@ class AeonHeadlightReadbackTest {
         for (build in listOf(501008, 502006, 502008, 503002, 503006, 504006, 44250)) {
             val adapter = VeteranAdapter()
             val data = telemetry(adapter, frame(3, version = build))
-            assertEquals(HeadlightReadback.Level.HIGH, data.headlightReadback?.level)
-            assertFalse(adapter.supportsHeadlightModeSelection)
-            assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+            assertEquals(HeadlightMode.HIGH, data.headlightReadback?.level)
+            assertTrue(adapter.selectableHeadlightModes.isEmpty())
+            assertNull(adapter.setHeadlightMode(HeadlightMode.HIGH))
         }
     }
 
@@ -192,29 +192,40 @@ class AeonHeadlightReadbackTest {
         val corrupt = frame(version = 503005).apply { this[49] = 3 }
         assertTrue(adapter.onRawNotification(corrupt).isEmpty())
         adapter.onRawNotification(frame(version = 503005, length = 99))
-        assertFalse(adapter.supportsHeadlightModeSelection)
-        assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+        assertTrue(adapter.selectableHeadlightModes.isEmpty())
+        assertNull(adapter.setHeadlightMode(HeadlightMode.HIGH))
 
         telemetry(adapter, frame(1, version = 503005))
-        assertTrue(adapter.supportsHeadlightModeSelection)
+        assertTrue(HeadlightMode.HIGH in adapter.selectableHeadlightModes)
         adapter.onDisconnect()
         adapter.notifyConnectingTo("NOSFET Aeon")
-        assertFalse(adapter.supportsHeadlightModeSelection)
-        assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+        assertTrue(adapter.selectableHeadlightModes.isEmpty())
+        assertNull(adapter.setHeadlightMode(HeadlightMode.HIGH))
     }
 
     @Test fun `High eligibility changes with the reported build and readback follows the wheel`() {
         val adapter = VeteranAdapter().apply { notifyConnectingTo("NF7445") }
         val initial = telemetry(adapter, frame(1, version = 502007))
-        assertEquals(HeadlightReadback.Level.LOW, initial.headlightReadback?.level)
-        assertNotNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+        assertEquals(HeadlightMode.LOW, initial.headlightReadback?.level)
+        assertNotNull(adapter.setHeadlightMode(HeadlightMode.HIGH))
         val waiting = telemetry(adapter, frame(page = 2, version = 502007))
         assertEquals(initial.headlightReadback, waiting.headlightReadback)
         val measured = telemetry(adapter, frame(3, version = 502007))
-        assertEquals(HeadlightReadback.Level.HIGH, measured.headlightReadback?.level)
+        assertEquals(HeadlightMode.HIGH, measured.headlightReadback?.level)
         val olderBuild = telemetry(adapter, frame(2, version = 502006))
-        assertEquals(HeadlightReadback.Level.MEDIUM, olderBuild.headlightReadback?.level)
-        assertFalse(adapter.supportsHeadlightModeSelection)
-        assertNull(adapter.setHeadlightMode(HeadlightReadback.Level.HIGH))
+        assertEquals(HeadlightMode.MEDIUM, olderBuild.headlightReadback?.level)
+        assertTrue(adapter.selectableHeadlightModes.isEmpty())
+        assertNull(adapter.setHeadlightMode(HeadlightMode.HIGH))
+    }
+
+    @Test fun `the profile applies the same firmware gate to advertised modes and packets`() {
+        val profile = VeteranControlProfile.forModel(VeteranModel.NOSFET_AERO)
+        for (build in listOf(null, 502006, 502007, 502008)) {
+            val expected = if (build == 502007) listOf(HeadlightMode.OFF, HeadlightMode.LOW, HeadlightMode.HIGH) else emptyList()
+            assertEquals(expected, profile.selectableHeadlightModes(build))
+            for (mode in HeadlightMode.entries) {
+                assertEquals(mode in expected, profile.setHeadlightMode(mode, build) != null)
+            }
+        }
     }
 }

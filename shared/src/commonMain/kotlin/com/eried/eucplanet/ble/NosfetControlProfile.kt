@@ -2,7 +2,7 @@ package com.eried.eucplanet.ble
 
 import com.eried.eucplanet.ble.VeteranControlProfile.AlarmWrite
 import com.eried.eucplanet.ble.VeteranControlProfile.LightWrite
-import com.eried.eucplanet.data.model.HeadlightReadback
+import com.eried.eucplanet.data.model.HeadlightMode
 
 /** NOSFET model mappings for the shared Veteran packet builders. */
 internal class NosfetControlProfile private constructor(
@@ -14,6 +14,13 @@ internal class NosfetControlProfile private constructor(
     alarmWrite = alarmWrite,
     capabilities = nosfetCapabilities,
 ) {
+    private val headlightModeCommands = mapOf<HeadlightMode, () -> ByteArray>(
+        HeadlightMode.OFF to { setLight(false) },
+        HeadlightMode.LOW to { setLight(true) },
+        HeadlightMode.HIGH to VeteranCommands::setNosfetHighBeam,
+    )
+    private val headlightModes = headlightModeCommands.keys.toList()
+
     companion object {
         private val nosfetCapabilities = WheelCapabilities.VETERAN.copy(hasLock = false)
 
@@ -28,12 +35,11 @@ internal class NosfetControlProfile private constructor(
         fun forModel(model: VeteranModel?): NosfetControlProfile? = profiles[model]
     }
 
-    fun supportsHighBeam(build: Int?): Boolean = build != null && build in highBeamBuilds
+    override fun selectableHeadlightModes(build: Int?): List<HeadlightMode> =
+        if (build != null && build in highBeamBuilds) headlightModes else emptyList()
 
-    fun setHeadlightMode(mode: HeadlightReadback.Level): ByteArray? = when (mode) {
-        HeadlightReadback.Level.OFF -> setLight(false)
-        HeadlightReadback.Level.LOW -> setLight(true)
-        HeadlightReadback.Level.HIGH -> VeteranCommands.setNosfetHighBeam()
-        HeadlightReadback.Level.MEDIUM -> null
+    override fun setHeadlightMode(mode: HeadlightMode, build: Int?): ByteArray? {
+        if (mode !in selectableHeadlightModes(build)) return null
+        return headlightModeCommands[mode]?.invoke()
     }
 }

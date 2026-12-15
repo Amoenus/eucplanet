@@ -1,6 +1,5 @@
 package com.eried.eucplanet.ui.dashboard
 
-import com.eried.eucplanet.data.model.HeadlightReadback
 import com.eried.eucplanet.platform.PlatformFeature
 import com.eried.eucplanet.platform.available
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -222,7 +221,7 @@ fun DashboardScreen(
     val lockBusy by viewModel.lockBusy.collectAsState()
     val autoLockEnabled by viewModel.autoLockEnabled.collectAsState()
     val lightBusy by viewModel.lightBusy.collectAsState()
-    val supportsHeadlightModeSelection by viewModel.supportsHeadlightModeSelection.collectAsState()
+    val selectableHeadlightModes by viewModel.selectableHeadlightModes.collectAsState()
     val recording by viewModel.recording.collectAsState()
     val gpsExtra by viewModel.gpsExtraSpeed.collectAsStateWithLifecycle()
     val externalGpsSpeed = gpsExtra?.first
@@ -2223,15 +2222,10 @@ fun DashboardScreen(
                                 onClick = { viewModel.onLightToggle() },
                                 heightDp = actionHeight,
                                 menu = { dismiss ->
-                                    if (supportsHeadlightModeSelection && connectionState == ConnectionState.CONNECTED) {
-                                        val modes = listOf(
-                                            HeadlightReadback.Level.OFF to Res.string.headlight_state_off,
-                                            HeadlightReadback.Level.LOW to Res.string.headlight_state_low,
-                                            HeadlightReadback.Level.HIGH to Res.string.headlight_state_high,
-                                        )
-                                        for ((mode, label) in modes) {
+                                    if (connectionState == ConnectionState.CONNECTED) {
+                                        for (mode in selectableHeadlightModes) {
                                             DropdownMenuItem(
-                                                text = { Text(stringResource(label)) },
+                                                text = { Text(stringResource(mode.headlightLabelRes())) },
                                                 enabled = !lightBusy,
                                                 onClick = {
                                                     dismiss()

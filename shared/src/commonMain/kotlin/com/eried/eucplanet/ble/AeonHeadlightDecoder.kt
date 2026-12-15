@@ -1,5 +1,6 @@
 package com.eried.eucplanet.ble
 
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.data.model.HeadlightReadback
 
 /** Interprets an Aeon's complete, CRC-validated frame supplied by VeteranParser. */
@@ -9,10 +10,10 @@ internal object AeonHeadlightDecoder {
         if (frame.size != 87 || VeteranParser.pageId(frame) != 1) return null
 
         val level = when (frame[49].toInt() and 0xff) {
-            0 -> HeadlightReadback.Level.OFF
-            1 -> HeadlightReadback.Level.LOW
-            2 -> HeadlightReadback.Level.MEDIUM
-            3 -> HeadlightReadback.Level.HIGH
+            0 -> HeadlightMode.OFF
+            1 -> HeadlightMode.LOW
+            2 -> HeadlightMode.MEDIUM
+            3 -> HeadlightMode.HIGH
             else -> null
         }
         return HeadlightReadback(level, receivedAtNanos)

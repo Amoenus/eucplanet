@@ -1,5 +1,7 @@
 package com.eried.eucplanet.ble
 
+import com.eried.eucplanet.data.model.HeadlightMode
+
 /** Model-specific choices for the shared Veteran command and telemetry paths. */
 internal sealed class VeteranControlProfile(
     private val lightWrite: LightWrite = LightWrite.HIGH_BEAM_PAIR,
@@ -19,6 +21,10 @@ internal sealed class VeteranControlProfile(
         LightWrite.HIGH_BEAM_PAIR -> VeteranCommands.setHighBeamCompanion(on)
         LightWrite.ASCII -> null
     }
+
+    open fun selectableHeadlightModes(build: Int?): List<HeadlightMode> = emptyList()
+
+    open fun setHeadlightMode(mode: HeadlightMode, build: Int?): ByteArray? = null
 
     companion object {
         fun forModel(model: VeteranModel?): VeteranControlProfile =

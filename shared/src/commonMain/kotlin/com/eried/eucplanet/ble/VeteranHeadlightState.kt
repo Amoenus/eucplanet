@@ -1,5 +1,6 @@
 package com.eried.eucplanet.ble
 
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.data.model.HeadlightReadback
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -33,7 +34,7 @@ internal class VeteranHeadlightState {
             val readback = AeonHeadlightDecoder.decode(frame, System.nanoTime()) ?: return
             val lightOn = when (readback.level) {
                 null -> snapshot.lightOn
-                HeadlightReadback.Level.OFF -> false
+                HeadlightMode.OFF -> false
                 else -> true
             }
             snapshot = Snapshot(lightOn, readback)

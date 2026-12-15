@@ -1,6 +1,6 @@
 package com.eried.eucplanet.ble
 
-import com.eried.eucplanet.data.model.HeadlightReadback
+import com.eried.eucplanet.data.model.HeadlightMode
 import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 
@@ -199,8 +199,8 @@ class CompositeWheelAdapter(
     override fun hornFollowup(): ByteArray? = active.hornFollowup()
     override fun setLight(on: Boolean): ByteArray? = active.setLight(on)
     override fun setLightFollowup(on: Boolean): ByteArray? = active.setLightFollowup(on)
-    override val supportsHeadlightModeSelection: Boolean get() = active.supportsHeadlightModeSelection
-    override fun setHeadlightMode(mode: HeadlightReadback.Level): ByteArray? = active.setHeadlightMode(mode)
+    override val selectableHeadlightModes: List<HeadlightMode> get() = active.selectableHeadlightModes
+    override fun setHeadlightMode(mode: HeadlightMode): ByteArray? = active.setHeadlightMode(mode)
     override fun setMaxSpeed(tiltbackKmh: Float, alarmKmh: Float): ByteArray? =
         active.setMaxSpeed(tiltbackKmh, alarmKmh)
     override fun setMaxSpeedCommit(tiltbackKmh: Float): ByteArray? =

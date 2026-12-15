@@ -5,12 +5,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.eried.eucplanet.platform.System
 import com.eried.eucplanet.resources.*
-import com.eried.eucplanet.data.model.HeadlightReadback
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.data.model.WheelData
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 
 data class HeadlightButtonState(val labelRes: StringResource, val active: Boolean)
+
+internal fun HeadlightMode.headlightLabelRes(): StringResource = when (this) {
+    HeadlightMode.OFF -> Res.string.headlight_state_off
+    HeadlightMode.LOW -> Res.string.headlight_state_low
+    HeadlightMode.MEDIUM -> Res.string.headlight_state_medium
+    HeadlightMode.HIGH -> Res.string.headlight_state_high
+}
 
 fun headlightButtonState(
     data: WheelData, connected: Boolean, nowNanos: Long, maxAgeMs: Int,
@@ -19,14 +26,8 @@ fun headlightButtonState(
         ?: return HeadlightButtonState(Res.string.action_light, data.lightOn)
     val level = if (connected) readback.freshLevel(nowNanos, maxAgeMs) else null
     return HeadlightButtonState(
-        when (level) {
-            HeadlightReadback.Level.OFF -> Res.string.headlight_state_off
-            HeadlightReadback.Level.LOW -> Res.string.headlight_state_low
-            HeadlightReadback.Level.MEDIUM -> Res.string.headlight_state_medium
-            HeadlightReadback.Level.HIGH -> Res.string.headlight_state_high
-            null -> Res.string.headlight_state_unknown
-        },
-        level != null && level != HeadlightReadback.Level.OFF,
+        level?.headlightLabelRes() ?: Res.string.headlight_state_unknown,
+        level != null && level != HeadlightMode.OFF,
     )
 }
 

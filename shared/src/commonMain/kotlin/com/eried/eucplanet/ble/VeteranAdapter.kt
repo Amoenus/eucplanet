@@ -1,6 +1,6 @@
 package com.eried.eucplanet.ble
 
-import com.eried.eucplanet.data.model.HeadlightReadback
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.diagnostics.DiagnosticCommand
 import com.eried.eucplanet.diagnostics.DiagnosticsLogger
 import com.eried.eucplanet.platform.format
@@ -45,16 +45,16 @@ class VeteranAdapter : WheelAdapter {
     private val commandModel: VeteranModel? get() = commandIdentity.model
     private val controlProfile: VeteranControlProfile get() = VeteranControlProfile.forModel(commandModel)
     private var pendingLightProfile: VeteranControlProfile? = null
-    private val headlightModeProfile: NosfetControlProfile?
+    override val selectableHeadlightModes: List<HeadlightMode>
         get() {
             val identity = commandIdentity
-            return NosfetControlProfile.forModel(identity.model)?.takeIf { it.supportsHighBeam(identity.build) }
+            return VeteranControlProfile.forModel(identity.model).selectableHeadlightModes(identity.build)
         }
 
-    override val supportsHeadlightModeSelection: Boolean get() = headlightModeProfile != null
-
-    override fun setHeadlightMode(mode: HeadlightReadback.Level): ByteArray? =
-        headlightModeProfile?.setHeadlightMode(mode)
+    override fun setHeadlightMode(mode: HeadlightMode): ByteArray? {
+        val identity = commandIdentity
+        return VeteranControlProfile.forModel(identity.model).setHeadlightMode(mode, identity.build)
+    }
 
     override val nominalPackVoltage: Int? get() = detectedModel?.nominalVoltage
 

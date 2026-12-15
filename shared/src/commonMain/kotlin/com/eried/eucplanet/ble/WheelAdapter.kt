@@ -1,6 +1,6 @@
 package com.eried.eucplanet.ble
 
-import com.eried.eucplanet.data.model.HeadlightReadback
+import com.eried.eucplanet.data.model.HeadlightMode
 import com.eried.eucplanet.data.model.WheelData
 import com.eried.eucplanet.data.model.WheelSettings
 import com.eried.eucplanet.platform.format
@@ -276,9 +276,9 @@ interface WheelAdapter {
      */
     fun setLightFollowup(on: Boolean): ByteArray? = null
 
-    val supportsHeadlightModeSelection: Boolean get() = false
+    val selectableHeadlightModes: List<HeadlightMode> get() = emptyList()
 
-    fun setHeadlightMode(mode: HeadlightReadback.Level): ByteArray? = null
+    fun setHeadlightMode(mode: HeadlightMode): ByteArray? = null
 
     fun setMaxSpeed(tiltbackKmh: Float, alarmKmh: Float): ByteArray?
 
